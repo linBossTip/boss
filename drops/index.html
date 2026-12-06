@@ -9,7 +9,7 @@
           --core:#9b7bef; --box:#c98a1e; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:13px "Malgun Gothic","맑은 고딕",sans-serif; }
-  .wrap { max-width:860px; margin:0 auto; padding:14px 12px 40px; }
+  .wrap { max-width:1280px; margin:0 auto; padding:14px 16px 40px; }
   h1 { font-size:17px; margin:0 0 2px; }
   .sub { color:var(--sub); font-size:11px; }
   .tabs { display:flex; gap:4px; margin-top:12px; }
@@ -27,7 +27,7 @@
          border-radius:5px; padding:3px 6px; font:12px inherit; font-family:inherit; color-scheme:dark; }
   input[type=text] { width:120px; }
   table { width:100%; border-collapse:collapse; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; overflow-x:auto; margin-bottom:14px; }
   .card h2 { font-size:13px; margin:0; padding:9px 11px 4px; }
   .card .note { color:var(--sub); font-size:11px; padding:0 11px 6px; }
   .grid th, .grid td { padding:5px 10px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
@@ -45,13 +45,29 @@
   .list tr:last-child td { border-bottom:0; }
   .list td.time { width:70px; color:var(--sub); font-variant-numeric:tabular-nums; }
   .list td.item { width:120px; white-space:nowrap; }
-  .list td.see { text-align:left; }
+  .list td.see { text-align:left; width:100%; }
+  .list td.who, .list td.where { white-space:nowrap; }
   .list td.see img { display:block; height:30px; max-width:100%; object-fit:contain; object-position:left;
                      image-rendering:pixelated; border-radius:3px; background:#191b20; }
-  @media (max-width:640px) { .list td.see img { height:auto; width:100%; } }
+  /* 좁은 화면(폰·세로 태블릿): 한 기록을 시간·아이템 / 누구·어디서 / 그림 세 줄로 */
+  @media (max-width:760px) {
+    .wrap { padding:10px 8px 30px; }
+    .list table, .list tbody { display:block; }
+    .list tr { display:grid; grid-template-columns:auto 1fr; column-gap:10px; row-gap:4px; padding:7px 10px;
+               border-bottom:1px solid var(--line); }
+    .list tr:last-child { border-bottom:0; }
+    .list td { display:block; padding:0; border:0; width:auto !important; }
+    .list td.see { grid-column:1 / -1; }
+    .list td.who, .list td.where { white-space:normal; min-width:0; }
+    .list td .who { flex-wrap:wrap; row-gap:2px; }
+    .list td.see img { height:auto; width:100%; max-width:520px; }
+    .bar { gap:6px 10px; }
+    input[type=text] { width:100px; }
+    .tiles { grid-template-columns:repeat(2,1fr); }
+  }
   a { color:#7fb0ff; text-decoration:none; font-size:11px; }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; vertical-align:middle; }
-  .who { display:inline-flex; align-items:center; gap:6px; }
+  .who { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
   .who img { height:22px; image-rendering:pixelated; border-radius:2px; background:#191b20; }
   .who .nm { font-weight:bold; }
   .who .none { color:var(--sub); font-size:11px; }
@@ -245,7 +261,7 @@ function renderList(rs) {
     l.forEach(function (e) {
       var d = new Date(e.t);
       h += '<tr><td class="time">' + two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()) +
-        '</td><td class="item">' + itemHtml(e.item) + '</td><td>' + whoHtml(e.who) + '</td><td>' + whereHtml(e.where) + '</td><td class="see">' +
+        '</td><td class="item">' + itemHtml(e.item) + '</td><td class="who">' + whoHtml(e.who) + '</td><td class="where">' + whereHtml(e.where) + '</td><td class="see">' +
         (e.img ? '<a href="' + esc(e.img) + '" target="_blank"><img loading="lazy" src="' + esc(e.img) + '" alt=""></a>' : '') + '</td></tr>';
     });
     h += '</table></div>';
