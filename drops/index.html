@@ -55,6 +55,12 @@
   .who img { height:22px; image-rendering:pixelated; border-radius:2px; background:#191b20; }
   .who .nm { font-weight:bold; }
   .who .none { color:var(--sub); font-size:11px; }
+  .who .need { font-size:13px; }
+  button.edit { background:none; border:0; cursor:pointer; padding:0 2px; font-size:13px; opacity:.75; }
+  button.edit:hover { opacity:1; }
+  #toast { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); background:#333a46; color:#fff;
+           padding:6px 14px; border-radius:5px; font-size:12px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  #toast.show { opacity:1; }
   .empty { color:var(--sub); text-align:center; padding:40px 0; }
   .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; margin-bottom:14px; }
   .tile { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:9px 11px; }
@@ -89,6 +95,7 @@
   <div id="tab-stats" class="hide"></div>
 </div>
 <div class="tip" id="tip"></div>
+<div id="toast"></div>
 
 <script>
 var DATA = /*DATA*/null; // 로컬 파일이면 박혀 있고, 웹 게시본이면 null → data.json을 받아온다
@@ -106,12 +113,78 @@ function dayTitle(key) {
   return (d.getMonth() + 1) + '/' + d.getDate() + ' (' + WEEK[d.getDay()] + ')';
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function nameOf(who) { return (DATA.names && DATA.names[who]) || ''; }
+var NAMES = {}; // 사람(who) → 이름. data.json 이름 위에 names.json(웹에서 고친 것)을 덮는다.
+function nameOf(who) { return NAMES[who] || ''; }
 function whoHtml(who) {
   if (who === 'me') return '<span class="who"><span class="nm">' + esc(nameOf('me') || '나') + '</span><span class="none">(이름 줄 없음)</span></span>';
   var img = DATA.whoImg && DATA.whoImg[who], nm = nameOf(who);
   return '<span class="who">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') +
-    (nm ? '<span class="nm">' + esc(nm) + '</span>' : (img ? '' : '<span class="none">?</span>')) + '</span>';
+    (nm ? '<span class="nm">' + esc(nm) + '</span>' : '<span class="need" title="이름을 아직 안 적었어요">❓</span>') +
+    (KEY ? '<button class="edit" data-who="' + esc(who) + '" title="이름 적기">✏️</button>' : '') + '</span>';
+}
+
+// ---------- 이름 고치기: 비밀번호로 잠근 업로드 키를 풀어 drops/names.json에 저장(같은 사람 기록 전체에 적용)
+var KEY = {"s":"eKI73l8pKbxsIVwFGlCFww==","i":"UAHjI8mRGGzCtU5L","c":"9BiTSrlAk/T4NoNoALarW7XRgFfxZ7sP3ENKv+JX9DanWhsuoUUFwpPGD4K1Uak4V7HGCrVWMLXuI0XvuYIdjiJH1edWGuhI1avOFb/k1A1gNyGleDUTISsFLZc/XbLcbVPgq7OjO+tE7/Il6w==","n":600000};
+function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+async function unlock() {
+  var saved = localStorage.getItem('dropTok');
+  if (saved) return saved;
+  var pw = prompt('이름을 저장하려면 비밀번호를 입력하세요');
+  if (!pw) return null;
+  toast('확인 중…');
+  try {
+    var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    var key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(KEY.s), iterations: KEY.n, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(KEY.i) }, key, b64(KEY.c));
+    var tok = new TextDecoder().decode(pt);
+    localStorage.setItem('dropTok', tok);
+    return tok;
+  } catch (e) { alert('비밀번호가 틀렸어요'); return null; }
+}
+function repo() {
+  if (DATA.repo) return DATA.repo;
+  return location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1];
+}
+async function saveName(who, name) {
+  var tok = await unlock();
+  if (!tok) return false;
+  var url = 'https://api.github.com/repos/' + repo() + '/contents/drops/names.json';
+  var h = { 'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json' };
+  for (var tries = 0; tries < 3; tries++) {
+    var cur = {}, sha;
+    var r = await fetch(url + '?t=' + Date.now(), { headers: h, cache: 'no-store' });
+    if (r.status === 401) { localStorage.removeItem('dropTok'); alert('업로드 키가 만료됐어요 — 코준을 새 버전으로'); return false; }
+    if (r.ok) {
+      var j = await r.json(); sha = j.sha;
+      try { cur = JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g, ''))))); } catch (e) { cur = {}; }
+    }
+    if (name) cur[who] = name; else delete cur[who];
+    var body = { message: '이름: ' + (name || '(지움)'), content: btoa(unescape(encodeURIComponent(JSON.stringify(cur, null, 1)))),
+      committer: { name: 'boss-bot', email: 'boss-bot@users.noreply.github.com' }, author: { name: 'boss-bot', email: 'boss-bot@users.noreply.github.com' } };
+    if (sha) body.sha = sha;
+    var p = await fetch(url, { method: 'PUT', headers: h, body: JSON.stringify(body) });
+    if (p.ok) { for (var k in cur) NAMES[k] = cur[k]; if (!name) delete NAMES[who]; return true; }
+    if (p.status !== 409) { alert('저장 실패(' + p.status + ')'); return false; }
+  }
+  alert('저장 실패 — 잠시 뒤 다시'); return false;
+}
+function bindEdits(root) {
+  root.querySelectorAll('button.edit').forEach(function (b) {
+    b.onclick = async function (ev) {
+      ev.stopPropagation();
+      var who = b.dataset.who;
+      var v = prompt('이 사람 이름 (같은 사람 기록 전체에 적용, 비우면 지움)', nameOf(who));
+      if (v === null) return;
+      v = v.trim();
+      if (await saveName(who, v)) { toast(v ? '"' + v + '" 저장됨' : '이름 지움'); render(); }
+    };
+  });
+}
+var toastTimer;
+function toast(t) {
+  var el = document.getElementById('toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
 }
 function itemHtml(item) { return '<span class="dot" style="background:' + (COLOR[item] || '#888') + '"></span>' + esc(item || '?'); }
 
@@ -165,6 +238,7 @@ function renderList(rs) {
   });
   var el = document.getElementById('tab-list');
   el.innerHTML = rs.length ? h : '<div class="empty">조건에 맞는 기록이 없어요</div>';
+  bindEdits(el);
   el.querySelectorAll('tr.pick').forEach(function (tr) {
     tr.onclick = function () {
       var k = tr.dataset.k;
@@ -238,7 +312,9 @@ function renderStats(rs) {
   rs.forEach(function (e) { if (!who[e.who]) { who[e.who] = []; order.push(e.who); } who[e.who].push(e); });
   order.sort(function (a, b) { return (who[b].length - who[a].length) || (who[b][0].t - who[a][0].t); });
   var top = who[order[0]].length;
-  h += '<div class="card"><h2>누가 몇 개</h2><div class="note">같은 이름은 글자 모양으로 묶어요. 이름은 코준 기록 창에서 한 번 적으면 그 사람 기록 전체에 붙어요.</div>' +
+  var unnamed = order.filter(function (w) { return w !== 'me' && !nameOf(w); }).length;
+  h += '<div class="card"><h2>누가 몇 개</h2><div class="note">같은 이름은 글자 모양으로 묶어요. ✏️를 눌러 이름을 한 번 적으면 그 사람 기록 전체에 붙어요.' +
+    (unnamed ? ' <b>❓ 이름 안 적은 사람 ' + unnamed + '명</b>' : '') + '</div>' +
     '<table class="grid"><thead><tr><th>#</th><th style="text-align:left">누구</th><th>달의 핵</th><th>상자</th><th>합계</th><th></th><th>마지막</th></tr></thead><tbody>';
   order.forEach(function (w, i) {
     var l = who[w], a = count(l, '달의 핵'), b = count(l, '달의 핵 상자'), d = new Date(l[0].t);
@@ -272,6 +348,7 @@ function renderStats(rs) {
   h += '<div class="card"><h2>요일별</h2>' + legend + '<div class="chart">' + stackedBars(wk, { every: 1 }) + '</div></div>';
   el.innerHTML = h;
   bindTips(el);
+  bindEdits(el);
 }
 
 function chips(id, list, key) {
@@ -304,7 +381,12 @@ function render() {
     (n.getMonth() + 1) + '/' + n.getDate() + ' ' + two(n.getHours()) + ':' + two(n.getMinutes()) + ' 기준 (새 기록은 새로고침)';
 }
 
-function start() {
+async function start() {
+  NAMES = Object.assign({}, DATA.names || {});
+  try { // 웹에서 고친 이름(로컬 파일은 웹 주소로 받아옴)
+    var r = await fetch((DATA.base || '') + 'names.json?' + Date.now(), { cache: 'no-store' });
+    if (r.ok) Object.assign(NAMES, await r.json());
+  } catch (e) {}
   chips('items', ITEMS, 'item');
   chips('ranges', RANGES, 'range');
   document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { st.tab = b.dataset.tab; render(); }; });
