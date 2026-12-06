@@ -120,7 +120,16 @@ function whoHtml(who) {
   var img = DATA.whoImg && DATA.whoImg[who], nm = nameOf(who);
   return '<span class="who">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') +
     (nm ? '<span class="nm">' + esc(nm) + '</span>' : '<span class="need" title="이름을 아직 안 적었어요">❓</span>') +
-    (KEY ? '<button class="edit" data-who="' + esc(who) + '" title="이름 적기">✏️</button>' : '') + '</span>';
+    (KEY ? '<button class="edit" data-key="' + esc(who) + '" title="이름 적기">✏️</button>' : '') + '</span>';
+}
+// 장소: 파란 [장소] 그림 + 적어 둔 장소 이름(names.json에 'p:' + 장소 열쇠로)
+function placeOf(where) { return where ? NAMES['p:' + where] || '' : ''; }
+function whereHtml(where) {
+  if (!where) return '<span class="who"><span class="none">-</span></span>';
+  var img = DATA.whereImg && DATA.whereImg[where], nm = placeOf(where);
+  return '<span class="who">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') +
+    (nm ? '<span class="nm">' + esc(nm) + '</span>' : '<span class="need" title="장소 이름을 아직 안 적었어요">❓</span>') +
+    (KEY ? '<button class="edit" data-key="p:' + esc(where) + '" title="장소 이름 적기">✏️</button>' : '') + '</span>';
 }
 
 // ---------- 이름 고치기: 비밀번호로 잠근 업로드 키를 풀어 drops/names.json에 저장(같은 사람 기록 전체에 적용)
@@ -173,8 +182,8 @@ function bindEdits(root) {
   root.querySelectorAll('button.edit').forEach(function (b) {
     b.onclick = async function (ev) {
       ev.stopPropagation();
-      var who = b.dataset.who;
-      var v = prompt('이 사람 이름 (같은 사람 기록 전체에 적용, 비우면 지움)', nameOf(who));
+      var who = b.dataset.key, place = who.indexOf('p:') === 0;
+      var v = prompt(place ? '이 장소 이름 (같은 장소 기록 전체에 적용, 비우면 지움)' : '이 사람 이름 (같은 사람 기록 전체에 적용, 비우면 지움)', NAMES[who] || '');
       if (v === null) return;
       v = v.trim();
       if (await saveName(who, v)) { toast(v ? '"' + v + '" 저장됨' : '이름 지움'); render(); }
@@ -231,7 +240,7 @@ function renderList(rs) {
     l.forEach(function (e) {
       var d = new Date(e.t);
       h += '<tr><td class="time">' + two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()) +
-        '</td><td class="item">' + itemHtml(e.item) + '</td><td>' + whoHtml(e.who) + '</td><td class="see">' +
+        '</td><td class="item">' + itemHtml(e.item) + '</td><td>' + whoHtml(e.who) + '</td><td>' + whereHtml(e.where) + '</td><td class="see">' +
         (e.img ? '<a href="' + esc(e.img) + '" target="_blank"><img loading="lazy" src="' + esc(e.img) + '" alt=""></a>' : '') + '</td></tr>';
     });
     h += '</table></div>';
@@ -321,6 +330,24 @@ function renderStats(rs) {
     var meter = '<span class="meter">' + (a ? '<i style="width:' + (80 * a / top) + 'px;background:' + COLOR['달의 핵'] + '"></i>' : '') +
       (b ? '<i style="width:' + (80 * b / top) + 'px;background:' + COLOR['달의 핵 상자'] + '"></i>' : '') + '</span>';
     h += '<tr><td class="num">' + (i + 1) + '</td><td style="text-align:left">' + whoHtml(w) + '</td><td class="num">' + a +
+      '</td><td class="num">' + b + '</td><td class="num"><b>' + l.length + '</b></td><td style="text-align:left">' + meter +
+      '</td><td class="sub num">' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+
+  // 어디서 몇 개
+  var wh = {}, worder = [];
+  rs.forEach(function (e) { var k = e.where || ''; if (!wh[k]) { wh[k] = []; worder.push(k); } wh[k].push(e); });
+  worder.sort(function (a, b) { return (wh[b].length - wh[a].length) || (wh[b][0].t - wh[a][0].t); });
+  var wtop = wh[worder[0]].length, unplaced = worder.filter(function (w) { return w && !placeOf(w); }).length;
+  h += '<div class="card"><h2>어디서 몇 개</h2><div class="note">파란 [장소] 글자 모양으로 묶어요. ✏️로 한 번 적으면 같은 장소 전체에 붙어요.' +
+    (unplaced ? ' <b>❓ 이름 안 적은 장소 ' + unplaced + '곳</b>' : '') + '</div>' +
+    '<table class="grid"><thead><tr><th>#</th><th style="text-align:left">어디서</th><th>달의 핵</th><th>상자</th><th>합계</th><th></th><th>마지막</th></tr></thead><tbody>';
+  worder.forEach(function (w, i) {
+    var l = wh[w], a = count(l, '달의 핵'), b = count(l, '달의 핵 상자'), d = new Date(l[0].t);
+    var meter = '<span class="meter">' + (a ? '<i style="width:' + (80 * a / wtop) + 'px;background:' + COLOR['달의 핵'] + '"></i>' : '') +
+      (b ? '<i style="width:' + (80 * b / wtop) + 'px;background:' + COLOR['달의 핵 상자'] + '"></i>' : '') + '</span>';
+    h += '<tr><td class="num">' + (i + 1) + '</td><td style="text-align:left">' + whereHtml(w) + '</td><td class="num">' + a +
       '</td><td class="num">' + b + '</td><td class="num"><b>' + l.length + '</b></td><td style="text-align:left">' + meter +
       '</td><td class="sub num">' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) + '</td></tr>';
   });
