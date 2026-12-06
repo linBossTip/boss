@@ -45,7 +45,10 @@
   .list tr:last-child td { border-bottom:0; }
   .list td.time { width:70px; color:var(--sub); font-variant-numeric:tabular-nums; }
   .list td.item { width:120px; white-space:nowrap; }
-  .list td.see { width:40px; text-align:right; }
+  .list td.see { text-align:left; }
+  .list td.see img { display:block; height:30px; max-width:100%; object-fit:contain; object-position:left;
+                     image-rendering:pixelated; border-radius:3px; background:#191b20; }
+  @media (max-width:640px) { .list td.see img { height:auto; width:100%; } }
   a { color:#7fb0ff; text-decoration:none; font-size:11px; }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; vertical-align:middle; }
   .who { display:inline-flex; align-items:center; gap:6px; }
@@ -156,7 +159,7 @@ function renderList(rs) {
       var d = new Date(e.t);
       h += '<tr><td class="time">' + two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()) +
         '</td><td class="item">' + itemHtml(e.item) + '</td><td>' + whoHtml(e.who) + '</td><td class="see">' +
-        (e.img ? '<a href="' + esc(e.img) + '" target="_blank">그림</a>' : '') + '</td></tr>';
+        (e.img ? '<a href="' + esc(e.img) + '" target="_blank"><img loading="lazy" src="' + esc(e.img) + '" alt=""></a>' : '') + '</td></tr>';
     });
     h += '</table></div>';
   });
