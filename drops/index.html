@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>달의 핵 기록</title>
+<style>
+  :root { --bg:#1b1d22; --card:#23262d; --line:#2f333b; --grid:#2a2d34; --text:#e8e9ec; --sub:#8d929c; --blue:#3d7bd9;
+          --core:#9b7bef; --box:#c98a1e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px "Malgun Gothic","맑은 고딕",sans-serif; }
+  .wrap { max-width:860px; margin:0 auto; padding:14px 12px 40px; }
+  h1 { font-size:17px; margin:0 0 2px; }
+  .sub { color:var(--sub); font-size:11px; }
+  .tabs { display:flex; gap:4px; margin-top:12px; }
+  .tabs button { background:none; color:var(--sub); border:0; border-bottom:2px solid transparent; padding:6px 14px;
+                 font:14px inherit; font-family:inherit; cursor:pointer; }
+  .tabs button.on { color:var(--text); border-bottom-color:var(--blue); font-weight:bold; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; background:var(--card);
+         border:1px solid var(--line); border-radius:8px; padding:9px 11px; margin:10px 0 12px; }
+  .group { display:flex; gap:4px; align-items:center; }
+  .group > span { color:var(--sub); font-size:11px; margin-right:2px; white-space:nowrap; }
+  button.chip { white-space:nowrap; background:#2c3038; color:var(--text); border:1px solid var(--line); border-radius:14px;
+                padding:3px 10px; font:12px inherit; font-family:inherit; cursor:pointer; }
+  button.chip.on { background:var(--blue); border-color:var(--blue); color:#fff; }
+  input[type=date], input[type=text] { background:#2c3038; color:var(--text); border:1px solid var(--line);
+         border-radius:5px; padding:3px 6px; font:12px inherit; font-family:inherit; color-scheme:dark; }
+  input[type=text] { width:120px; }
+  table { width:100%; border-collapse:collapse; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:14px; }
+  .card h2 { font-size:13px; margin:0; padding:9px 11px 4px; }
+  .card .note { color:var(--sub); font-size:11px; padding:0 11px 6px; }
+  .grid th, .grid td { padding:5px 10px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .grid th:first-child, .grid td:first-child { text-align:left; }
+  .grid th { color:var(--sub); font-weight:normal; font-size:11px; }
+  .grid tr:last-child td { border-bottom:0; }
+  .grid tr.pick { cursor:pointer; }
+  .grid tr.pick:hover td { background:#2a2e36; }
+  .grid tr.sel td { background:#263a5a; }
+  .grid tfoot td { font-weight:bold; border-top:1px solid var(--line); }
+  .num { font-variant-numeric:tabular-nums; }
+  .day { margin:16px 0 6px; display:flex; align-items:baseline; gap:10px; }
+  .day b { font-size:14px; }
+  .list td { padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  .list tr:last-child td { border-bottom:0; }
+  .list td.time { width:70px; color:var(--sub); font-variant-numeric:tabular-nums; }
+  .list td.item { width:120px; white-space:nowrap; }
+  .list td.see { width:40px; text-align:right; }
+  a { color:#7fb0ff; text-decoration:none; font-size:11px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  .who { display:inline-flex; align-items:center; gap:6px; }
+  .who img { height:22px; image-rendering:pixelated; border-radius:2px; background:#191b20; }
+  .who .nm { font-weight:bold; }
+  .who .none { color:var(--sub); font-size:11px; }
+  .empty { color:var(--sub); text-align:center; padding:40px 0; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; margin-bottom:14px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:9px 11px; }
+  .tile .k { color:var(--sub); font-size:11px; }
+  .tile .v { font-size:22px; font-weight:bold; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .legend { display:flex; gap:14px; padding:0 11px 6px; color:var(--sub); font-size:11px; }
+  .meter { display:flex; gap:2px; height:8px; min-width:60px; }
+  .meter i { display:block; height:8px; }
+  .meter i:first-child { border-radius:4px 0 0 4px; } .meter i:last-child { border-radius:0 4px 4px 0; }
+  .meter i:only-child { border-radius:4px; }
+  svg text { fill:var(--sub); font:10px "Malgun Gothic",sans-serif; }
+  .chart { padding:4px 8px 8px; position:relative; }
+  .tip { position:fixed; pointer-events:none; background:#333a46; color:var(--text); border:1px solid var(--line);
+         border-radius:5px; padding:5px 8px; font-size:12px; display:none; z-index:9; white-space:nowrap; }
+  .hide { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>달의 핵 기록</h1>
+  <div class="sub" id="meta"></div>
+  <div class="tabs"><button data-tab="list">기록</button><button data-tab="stats">통계</button></div>
+
+  <div class="bar">
+    <div class="group" id="items"><span>아이템</span></div>
+    <div class="group" id="ranges"><span>기간</span></div>
+    <div class="group"><input type="date" id="from"> ~ <input type="date" id="to"></div>
+    <div class="group"><span>이름</span><input type="text" id="q" placeholder="적어 둔 이름"></div>
+  </div>
+
+  <div id="tab-list"></div>
+  <div id="tab-stats" class="hide"></div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+var DATA = /*DATA*/null; // 로컬 파일이면 박혀 있고, 웹 게시본이면 null → data.json을 받아온다
+var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+var ITEMS = [['all', '전체'], ['달의 핵', '달의 핵'], ['달의 핵 상자', '달의 핵 상자']];
+var RANGES = [['all', '전체'], ['today', '오늘'], ['7', '최근 7일'], ['30', '최근 30일']];
+var COLOR = { '달의 핵': '#9b7bef', '달의 핵 상자': '#c98a1e' };
+var st = { tab: 'list', item: 'all', range: 'all', from: '', to: '', q: '' };
+try { var saved = JSON.parse(localStorage.getItem('dropTable2') || 'null'); if (saved) for (var k in saved) st[k] = saved[k]; } catch (e) {}
+
+function two(v) { return (v < 10 ? '0' : '') + v; }
+function ymd(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+function dayTitle(key) {
+  var p = key.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' (' + WEEK[d.getDay()] + ')';
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function nameOf(who) { return (DATA.names && DATA.names[who]) || ''; }
+function whoHtml(who) {
+  if (who === 'me') return '<span class="who"><span class="nm">' + esc(nameOf('me') || '나') + '</span><span class="none">(이름 줄 없음)</span></span>';
+  var img = DATA.whoImg && DATA.whoImg[who], nm = nameOf(who);
+  return '<span class="who">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') +
+    (nm ? '<span class="nm">' + esc(nm) + '</span>' : (img ? '' : '<span class="none">?</span>')) + '</span>';
+}
+function itemHtml(item) { return '<span class="dot" style="background:' + (COLOR[item] || '#888') + '"></span>' + esc(item || '?'); }
+
+function rangeBounds() {
+  if (st.from || st.to) return [st.from || '0000-00-00', st.to || '9999-99-99'];
+  if (st.range === 'all') return ['0000-00-00', '9999-99-99'];
+  var today = new Date();
+  if (st.range === 'today') return [ymd(today), ymd(today)];
+  var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (+st.range - 1));
+  return [ymd(d), ymd(today)];
+}
+function rows() {
+  var b = rangeBounds(), q = st.q.trim().toLowerCase();
+  return DATA.list.filter(function (e) {
+    var k = ymd(new Date(e.t));
+    if (k < b[0] || k > b[1]) return false;
+    if (st.item !== 'all' && e.item !== st.item) return false;
+    if (q && nameOf(e.who).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  }).sort(function (a, b) { return b.t - a.t; });
+}
+function count(list, item) { var n = 0; list.forEach(function (e) { if (e.item === item) n++; }); return n; }
+function byDay(rs) {
+  var m = {}, order = [];
+  rs.forEach(function (e) { var k = ymd(new Date(e.t)); if (!m[k]) { m[k] = []; order.push(k); } m[k].push(e); });
+  return { m: m, order: order };
+}
+
+// ---------- 기록 탭
+function renderList(rs) {
+  var g = byDay(rs), only = st.from && st.from === st.to ? st.from : '';
+  var h = '<div class="card"><table class="grid"><thead><tr><th>날짜</th><th>달의 핵</th><th>달의 핵 상자</th><th>합계</th></tr></thead><tbody>';
+  g.order.forEach(function (k) {
+    var l = g.m[k];
+    h += '<tr class="pick' + (only === k ? ' sel' : '') + '" data-k="' + k + '"><td>' + dayTitle(k) + '</td><td class="num">' +
+      count(l, '달의 핵') + '</td><td class="num">' + count(l, '달의 핵 상자') + '</td><td class="num">' + l.length + '</td></tr>';
+  });
+  h += '</tbody><tfoot><tr><td>합계</td><td class="num">' + count(rs, '달의 핵') + '</td><td class="num">' +
+    count(rs, '달의 핵 상자') + '</td><td class="num">' + rs.length + '</td></tr></tfoot></table></div>';
+  g.order.forEach(function (k) {
+    var l = g.m[k];
+    h += '<div class="day"><b>' + dayTitle(k) + '</b><span class="sub">달의 핵 ' + count(l, '달의 핵') +
+      ' · 상자 ' + count(l, '달의 핵 상자') + '</span></div><div class="card"><table class="list">';
+    l.forEach(function (e) {
+      var d = new Date(e.t);
+      h += '<tr><td class="time">' + two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()) +
+        '</td><td class="item">' + itemHtml(e.item) + '</td><td>' + whoHtml(e.who) + '</td><td class="see">' +
+        (e.img ? '<a href="' + esc(e.img) + '" target="_blank">그림</a>' : '') + '</td></tr>';
+    });
+    h += '</table></div>';
+  });
+  var el = document.getElementById('tab-list');
+  el.innerHTML = rs.length ? h : '<div class="empty">조건에 맞는 기록이 없어요</div>';
+  el.querySelectorAll('tr.pick').forEach(function (tr) {
+    tr.onclick = function () {
+      var k = tr.dataset.k;
+      if (only === k) { st.from = ''; st.to = ''; } else { st.from = k; st.to = k; }
+      render();
+    };
+  });
+}
+
+// ---------- 통계 탭
+var tip = document.getElementById('tip');
+function bindTips(root) {
+  root.querySelectorAll('[data-tip]').forEach(function (n) {
+    n.onmousemove = function (ev) {
+      tip.innerHTML = n.getAttribute('data-tip'); tip.style.display = 'block';
+      var x = ev.clientX + 12, w = tip.offsetWidth;
+      if (x + w > window.innerWidth - 4) x = ev.clientX - w - 12;
+      tip.style.left = x + 'px'; tip.style.top = (ev.clientY + 12) + 'px';
+    };
+    n.onmouseleave = function () { tip.style.display = 'none'; };
+  });
+}
+function tipText(title, l) {
+  return '<b>' + title + '</b><br>' + '<span class="dot" style="background:' + COLOR['달의 핵'] + '"></span>달의 핵 ' + count(l, '달의 핵') +
+    '<br><span class="dot" style="background:' + COLOR['달의 핵 상자'] + '"></span>상자 ' + count(l, '달의 핵 상자');
+}
+// 쌓은 막대 그래프: groups = [{label, list, title}]
+function stackedBars(groups, opt) {
+  var W = 820, H = 150, padL = 26, padB = 18, padT = 8, n = groups.length;
+  var max = 1; groups.forEach(function (g) { if (g.list.length > max) max = g.list.length; });
+  var step = Math.max(1, Math.ceil(max / 4)), top = Math.ceil(max / step) * step;
+  var cw = (W - padL) / n, bw = Math.max(3, Math.min(28, cw * 0.62)), ph = H - padB - padT;
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="none" style="display:block;height:' + H + 'px">';
+  for (var v = 0; v <= top; v += step) {
+    var y = padT + ph - ph * v / top;
+    s += '<line x1="' + padL + '" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="#2a2d34" stroke-width="1"/>' +
+      '<text x="' + (padL - 5) + '" y="' + (y + 3) + '" text-anchor="end">' + v + '</text>';
+  }
+  groups.forEach(function (g, i) {
+    var x = padL + cw * i + (cw - bw) / 2, y0 = padT + ph;
+    var a = count(g.list, '달의 핵'), b = count(g.list, '달의 핵 상자');
+    [['달의 핵', a], ['달의 핵 상자', b]].forEach(function (p, j) {
+      if (!p[1]) return;
+      var h = ph * p[1] / top, gap = (j === 1 && a) ? 2 : 0, last = (j === 1 || !b);
+      var y = y0 - h, r = last ? Math.min(4, bw / 2, h) : 0;
+      s += '<path fill="' + COLOR[p[0]] + '" d="M' + x + ',' + (y0 - gap * 0) + 'V' + (y + r + (j === 1 ? 0 : 0)) +
+        (r ? 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + y + ' ' + (x + bw) + ',' + (y + r) : 'H' + (x + bw)) +
+        'V' + y0 + 'Z"/>';
+      y0 = y - 2;
+    });
+    s += '<rect x="' + (padL + cw * i) + '" y="' + padT + '" width="' + cw + '" height="' + ph + '" fill="transparent" data-tip="' +
+      esc(tipText(g.title, g.list)) + '"/>';
+    if (!opt.every || i % opt.every === 0) s += '<text x="' + (padL + cw * i + cw / 2) + '" y="' + (H - 5) + '" text-anchor="middle">' + g.label + '</text>';
+  });
+  return s + '</svg>';
+}
+function renderStats(rs) {
+  var el = document.getElementById('tab-stats');
+  if (!rs.length) { el.innerHTML = '<div class="empty">조건에 맞는 기록이 없어요</div>'; return; }
+  var g = byDay(rs), days = g.order.slice().reverse();
+  var first = new Date(rs[rs.length - 1].t), last = new Date(rs[0].t);
+  var span = Math.round((new Date(last.getFullYear(), last.getMonth(), last.getDate()) - new Date(first.getFullYear(), first.getMonth(), first.getDate())) / 86400000) + 1;
+  var h = '<div class="tiles">' +
+    '<div class="tile"><div class="k">전체</div><div class="v">' + rs.length + '</div></div>' +
+    '<div class="tile"><div class="k"><span class="dot" style="background:' + COLOR['달의 핵'] + '"></span>달의 핵</div><div class="v">' + count(rs, '달의 핵') + '</div></div>' +
+    '<div class="tile"><div class="k"><span class="dot" style="background:' + COLOR['달의 핵 상자'] + '"></span>달의 핵 상자</div><div class="v">' + count(rs, '달의 핵 상자') + '</div></div>' +
+    '<div class="tile"><div class="k">하루 평균 (' + span + '일)</div><div class="v">' + (rs.length / span).toFixed(1) + '</div></div></div>';
+
+  // 누가 몇 개
+  var who = {}, order = [];
+  rs.forEach(function (e) { if (!who[e.who]) { who[e.who] = []; order.push(e.who); } who[e.who].push(e); });
+  order.sort(function (a, b) { return (who[b].length - who[a].length) || (who[b][0].t - who[a][0].t); });
+  var top = who[order[0]].length;
+  h += '<div class="card"><h2>누가 몇 개</h2><div class="note">같은 이름은 글자 모양으로 묶어요. 이름은 코준 기록 창에서 한 번 적으면 그 사람 기록 전체에 붙어요.</div>' +
+    '<table class="grid"><thead><tr><th>#</th><th style="text-align:left">누구</th><th>달의 핵</th><th>상자</th><th>합계</th><th></th><th>마지막</th></tr></thead><tbody>';
+  order.forEach(function (w, i) {
+    var l = who[w], a = count(l, '달의 핵'), b = count(l, '달의 핵 상자'), d = new Date(l[0].t);
+    var meter = '<span class="meter">' + (a ? '<i style="width:' + (80 * a / top) + 'px;background:' + COLOR['달의 핵'] + '"></i>' : '') +
+      (b ? '<i style="width:' + (80 * b / top) + 'px;background:' + COLOR['달의 핵 상자'] + '"></i>' : '') + '</span>';
+    h += '<tr><td class="num">' + (i + 1) + '</td><td style="text-align:left">' + whoHtml(w) + '</td><td class="num">' + a +
+      '</td><td class="num">' + b + '</td><td class="num"><b>' + l.length + '</b></td><td style="text-align:left">' + meter +
+      '</td><td class="sub num">' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+
+  var legend = '<div class="legend"><span><span class="dot" style="background:' + COLOR['달의 핵'] + '"></span>달의 핵</span>' +
+    '<span><span class="dot" style="background:' + COLOR['달의 핵 상자'] + '"></span>달의 핵 상자</span></div>';
+  // 날짜별(기록 없는 날도 0으로)
+  var dayGroups = [], d0 = new Date(first.getFullYear(), first.getMonth(), first.getDate());
+  for (var i = 0; i < span; i++) {
+    var dd = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i), k = ymd(dd);
+    dayGroups.push({ label: (dd.getMonth() + 1) + '/' + dd.getDate(), title: dayTitle(k), list: g.m[k] || [] });
+  }
+  h += '<div class="card"><h2>날짜별</h2>' + legend + '<div class="chart">' +
+    stackedBars(dayGroups, { every: Math.ceil(span / 14) }) + '</div></div>';
+  // 시간대별(0~23시)
+  var hours = [];
+  for (var hh = 0; hh < 24; hh++) hours.push({ label: hh, title: hh + '시대', list: [] });
+  rs.forEach(function (e) { hours[new Date(e.t).getHours()].list.push(e); });
+  h += '<div class="card"><h2>시간대별</h2>' + legend + '<div class="chart">' + stackedBars(hours, { every: 1 }) + '</div></div>';
+  // 요일별
+  var wk = [];
+  for (var w = 0; w < 7; w++) wk.push({ label: WEEK[(w + 1) % 7], title: WEEK[(w + 1) % 7] + '요일', list: [] });
+  rs.forEach(function (e) { wk[(new Date(e.t).getDay() + 6) % 7].list.push(e); });
+  h += '<div class="card"><h2>요일별</h2>' + legend + '<div class="chart">' + stackedBars(wk, { every: 1 }) + '</div></div>';
+  el.innerHTML = h;
+  bindTips(el);
+}
+
+function chips(id, list, key) {
+  var g = document.getElementById(id);
+  list.forEach(function (it) {
+    var bt = document.createElement('button');
+    bt.className = 'chip'; bt.textContent = it[1]; bt.dataset.v = it[0];
+    bt.onclick = function () { st[key] = it[0]; if (key === 'range') { st.from = ''; st.to = ''; } render(); };
+    g.appendChild(bt);
+  });
+}
+
+function render() {
+  localStorage.setItem('dropTable2', JSON.stringify(st));
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === st.tab); });
+  [['items', 'item'], ['ranges', 'range']].forEach(function (p) {
+    document.querySelectorAll('#' + p[0] + ' button').forEach(function (bt) {
+      bt.classList.toggle('on', bt.dataset.v === st[p[1]] && !(p[1] === 'range' && (st.from || st.to)));
+    });
+  });
+  document.getElementById('from').value = st.from;
+  document.getElementById('to').value = st.to;
+  if (document.getElementById('q').value !== st.q) document.getElementById('q').value = st.q;
+  var rs = rows();
+  document.getElementById('tab-list').classList.toggle('hide', st.tab !== 'list');
+  document.getElementById('tab-stats').classList.toggle('hide', st.tab !== 'stats');
+  if (st.tab === 'list') renderList(rs); else renderStats(rs);
+  var n = new Date(DATA.updatedAt);
+  document.getElementById('meta').textContent = '전체 ' + DATA.list.length + '건 · 보이는 ' + rs.length + '건 · ' +
+    (n.getMonth() + 1) + '/' + n.getDate() + ' ' + two(n.getHours()) + ':' + two(n.getMinutes()) + ' 기준 (새 기록은 새로고침)';
+}
+
+function start() {
+  chips('items', ITEMS, 'item');
+  chips('ranges', RANGES, 'range');
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { st.tab = b.dataset.tab; render(); }; });
+  document.getElementById('from').onchange = function (e) { st.from = e.target.value; render(); };
+  document.getElementById('to').onchange = function (e) { st.to = e.target.value; render(); };
+  document.getElementById('q').oninput = function (e) { st.q = e.target.value; render(); };
+  render();
+}
+if (DATA) start();
+else fetch('data.json?' + Date.now()).then(function (r) { return r.json(); }).then(function (d) { DATA = d; start(); })
+  .catch(function () { document.getElementById('meta').textContent = '데이터를 못 받아왔어요 — 잠시 뒤 새로고침'; });
+</script>
+</body>
+</html>
