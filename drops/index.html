@@ -89,6 +89,7 @@
     <div class="group" id="ranges"><span>기간</span></div>
     <div class="group"><input type="date" id="from"> ~ <input type="date" id="to"></div>
     <div class="group"><span>이름</span><input type="text" id="q" placeholder="적어 둔 이름"></div>
+    <label class="group" style="cursor:pointer"><input type="checkbox" id="aden"> 아덴필드(상자) 포함</label>
   </div>
 
   <div id="tab-list"></div>
@@ -103,7 +104,8 @@ var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 var ITEMS = [['all', '전체'], ['달의 핵', '달의 핵'], ['달의 핵 상자', '달의 핵 상자']];
 var RANGES = [['all', '전체'], ['today', '오늘'], ['7', '최근 7일'], ['30', '최근 30일']];
 var COLOR = { '달의 핵': '#9b7bef', '달의 핵 상자': '#c98a1e' };
-var st = { tab: 'list', item: 'all', range: 'all', from: '', to: '', q: '' };
+var st = { tab: 'list', item: 'all', range: 'all', from: '', to: '', q: '', aden: false };
+var ADEN = '378356e5'; // [아덴필드] 장소 열쇠 — 상자 여는 곳이라 기본으로 빼고 체크하면 보임
 try { var saved = JSON.parse(localStorage.getItem('dropTable2') || 'null'); if (saved) for (var k in saved) st[k] = saved[k]; } catch (e) {}
 
 function two(v) { return (v < 10 ? '0' : '') + v; }
@@ -211,6 +213,8 @@ function rows() {
     var k = ymd(new Date(e.t));
     if (k < b[0] || k > b[1]) return false;
     if (st.item !== 'all' && e.item !== st.item) return false;
+    if (!st.aden && e.where === ADEN) return false;
+    if (e.who === 'me' || e.noName) return false;
     if (q && nameOf(e.who).toLowerCase().indexOf(q) < 0) return false;
     return true;
   }).sort(function (a, b) { return b.t - a.t; });
@@ -398,6 +402,7 @@ function render() {
   });
   document.getElementById('from').value = st.from;
   document.getElementById('to').value = st.to;
+  document.getElementById('aden').checked = st.aden;
   if (document.getElementById('q').value !== st.q) document.getElementById('q').value = st.q;
   var rs = rows();
   document.getElementById('tab-list').classList.toggle('hide', st.tab !== 'list');
@@ -420,6 +425,7 @@ async function start() {
   document.getElementById('from').onchange = function (e) { st.from = e.target.value; render(); };
   document.getElementById('to').onchange = function (e) { st.to = e.target.value; render(); };
   document.getElementById('q').oninput = function (e) { st.q = e.target.value; render(); };
+  document.getElementById('aden').onchange = function (e) { st.aden = e.target.checked; render(); };
   render();
 }
 if (DATA) start();
