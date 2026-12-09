@@ -72,6 +72,25 @@
   .who .nm { font-weight:bold; }
   .who .none { color:var(--sub); font-size:11px; }
   .who .need { font-size:13px; }
+  .aff { display:inline-block; min-width:22px; text-align:center; padding:1px 6px; border-radius:9px; font-size:11px;
+         font-weight:bold; line-height:16px; }
+  .aff.a-청 { background:#3d7bd9; color:#fff; }
+  .aff.a-백 { background:#e8e9ec; color:#1b1d22; }
+  .aff.a-중립 { background:#5a606b; color:#e8e9ec; }
+  .aff.a-none { background:none; color:var(--sub); border:1px dashed var(--line); font-weight:normal; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:20; }
+  .modal .box { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; width:300px; max-width:92vw; }
+  .modal h3 { margin:0 0 10px; font-size:14px; }
+  .modal label.f { display:block; color:var(--sub); font-size:11px; margin:10px 0 4px; }
+  .modal input[type=text] { width:100%; font-size:14px; padding:6px 8px; }
+  .modal .radios { display:flex; gap:6px; }
+  .modal .radios label { flex:1; display:flex; align-items:center; justify-content:center; gap:4px; padding:6px 0;
+                         border:1px solid var(--line); border-radius:6px; cursor:pointer; font-size:13px; }
+  .modal .radios input { margin:0; }
+  .modal .btns { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+  .modal .btns button { padding:5px 14px; border-radius:5px; border:1px solid var(--line); background:#2c3038; color:var(--text);
+                        font:13px inherit; font-family:inherit; cursor:pointer; }
+  .modal .btns button.ok { background:var(--blue); border-color:var(--blue); color:#fff; }
   button.edit { background:none; border:0; cursor:pointer; padding:0 2px; font-size:13px; opacity:.75; }
   button.edit:hover { opacity:1; }
   #toast { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); background:#333a46; color:#fff;
@@ -105,6 +124,7 @@
     <div class="group" id="ranges"><span>기간</span></div>
     <div class="group"><input type="date" id="from"> ~ <input type="date" id="to"></div>
     <div class="group"><span>이름</span><input type="text" id="q" placeholder="적어 둔 이름"></div>
+    <div class="group" id="affs"><span>소속</span></div>
     <div class="group" id="boxes"><span>상자 여는 곳</span></div>
   </div>
 
@@ -120,7 +140,9 @@ var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 var ITEMS = [['all', '전체'], ['달의 핵', '달의 핵'], ['달의 핵 상자', '달의 핵 상자']];
 var RANGES = [['all', '전체'], ['today', '오늘'], ['7', '최근 7일'], ['30', '최근 30일']];
 var COLOR = { '달의 핵': '#9b7bef', '달의 핵 상자': '#c98a1e' };
-var st = { tab: 'list', item: 'all', range: 'all', from: '', to: '', q: '', box: {} };
+var AFFS = ['청', '백', '중립']; // 사람 소속(names.json에 'g:' + 사람 열쇠로)
+var AFF_CHIPS = [['all', '전체'], ['청', '청'], ['백', '백'], ['중립', '중립'], ['none', '미정']];
+var st = { tab: 'list', item: 'all', range: 'all', from: '', to: '', q: '', box: {}, aff: 'all' };
 // 상자 여는 곳(장소 열쇠) — 보스 드랍이 아니라 기본으로 빼고, 체크하면 보임
 var BOXES = [['378356e5', '아덴필드'], ['c45e4d9c', '기란 마을']];
 try { var saved = JSON.parse(localStorage.getItem('dropTable2') || 'null'); if (saved) for (var k in saved) st[k] = saved[k]; } catch (e) {}
@@ -134,12 +156,15 @@ function dayTitle(key) {
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 var NAMES = {}; // 사람(who) → 이름. data.json 이름 위에 names.json(웹에서 고친 것)을 덮는다.
 function nameOf(who) { return NAMES[who] || ''; }
+function affOf(who) { var a = NAMES['g:' + who] || ''; return AFFS.indexOf(a) >= 0 ? a : ''; }
+function affHtml(a) { return a ? '<span class="aff a-' + a + '">' + a + '</span>' : '<span class="aff a-none" title="소속을 아직 안 정했어요">소속</span>'; }
 function whoHtml(who) {
   if (who === 'me') return '<span class="who"><span class="nm">' + esc(nameOf('me') || '나') + '</span><span class="none">(이름 줄 없음)</span></span>';
   var img = DATA.whoImg && DATA.whoImg[who], nm = nameOf(who);
   return '<span class="who">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') +
     (nm ? '<span class="nm">' + esc(nm) + '</span>' : '<span class="need" title="이름을 아직 안 적었어요">❓</span>') +
-    (KEY ? '<button class="edit" data-key="' + esc(who) + '" title="이름 적기">✏️</button>' : '') + '</span>';
+    affHtml(affOf(who)) +
+    (KEY ? '<button class="edit" data-key="' + esc(who) + '" title="이름·소속 적기">✏️</button>' : '') + '</span>';
 }
 // 장소: 파란 [장소] 그림 + 적어 둔 장소 이름(names.json에 'p:' + 장소 열쇠로)
 function placeOf(where) { return where ? NAMES['p:' + where] || '' : ''; }
@@ -174,7 +199,8 @@ function repo() {
   if (DATA.repo) return DATA.repo;
   return location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1];
 }
-async function saveName(who, name) {
+// 여러 칸을 한 번에 저장: changes = { 열쇠: 값('' = 지움) }
+async function saveNames(changes) {
   var tok = await unlock();
   if (!tok) return false;
   var url = 'https://api.github.com/repos/' + repo() + '/contents/drops/names.json';
@@ -187,12 +213,13 @@ async function saveName(who, name) {
       var j = await r.json(); sha = j.sha;
       try { cur = JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g, ''))))); } catch (e) { cur = {}; }
     }
-    if (name) cur[who] = name; else delete cur[who];
-    var body = { message: '이름: ' + (name || '(지움)'), content: btoa(unescape(encodeURIComponent(JSON.stringify(cur, null, 1)))),
+    var msg = [];
+    for (var ck in changes) { if (changes[ck]) cur[ck] = changes[ck]; else delete cur[ck]; msg.push(changes[ck] || '(지움)'); }
+    var body = { message: '이름: ' + msg.join(', '), content: btoa(unescape(encodeURIComponent(JSON.stringify(cur, null, 1)))),
       committer: { name: 'boss-bot', email: 'boss-bot@users.noreply.github.com' }, author: { name: 'boss-bot', email: 'boss-bot@users.noreply.github.com' } };
     if (sha) body.sha = sha;
     var p = await fetch(url, { method: 'PUT', headers: h, body: JSON.stringify(body) });
-    if (p.ok) { for (var k in cur) NAMES[k] = cur[k]; if (!name) delete NAMES[who]; return true; }
+    if (p.ok) { for (var k in cur) NAMES[k] = cur[k]; for (var dk in changes) if (!changes[dk]) delete NAMES[dk]; return true; }
     if (p.status !== 409) { alert('저장 실패(' + p.status + ')'); return false; }
   }
   alert('저장 실패 — 잠시 뒤 다시'); return false;
@@ -202,11 +229,47 @@ function bindEdits(root) {
     b.onclick = async function (ev) {
       ev.stopPropagation();
       var who = b.dataset.key, place = who.indexOf('p:') === 0;
-      var v = prompt(place ? '이 장소 이름 (같은 장소 기록 전체에 적용, 비우면 지움)' : '이 사람 이름 (같은 사람 기록 전체에 적용, 비우면 지움)', NAMES[who] || '');
-      if (v === null) return;
-      v = v.trim();
-      if (await saveName(who, v)) { toast(v ? '"' + v + '" 저장됨' : '이름 지움'); render(); }
+      if (place) {
+        var v = prompt('이 장소 이름 (같은 장소 기록 전체에 적용, 비우면 지움)', NAMES[who] || '');
+        if (v === null) return;
+        v = v.trim();
+        var ch = {}; ch[who] = v;
+        if (await saveNames(ch)) { toast(v ? '"' + v + '" 저장됨' : '이름 지움'); render(); }
+        return;
+      }
+      var r = await personDialog(nameOf(who), affOf(who));
+      if (!r) return;
+      var c = {}; c[who] = r.name; c['g:' + who] = r.aff;
+      if (await saveNames(c)) { toast((r.name || '이름 없음') + (r.aff ? ' · ' + r.aff : '') + ' 저장됨'); render(); }
     };
+  });
+}
+// 사람 고치기 창: 이름 + 소속(청·백·중립 중 하나, 또는 안 정함). 취소면 null.
+function personDialog(name, aff) {
+  return new Promise(function (done) {
+    var m = document.createElement('div');
+    m.className = 'modal';
+    m.innerHTML = '<div class="box"><h3>이 사람 (같은 사람 기록 전체에 적용)</h3>' +
+      '<label class="f">이름 (비우면 지움)</label><input type="text" id="pdName">' +
+      '<label class="f">소속</label><div class="radios">' +
+      AFFS.concat(['']).map(function (a) {
+        return '<label><input type="radio" name="pdAff" value="' + a + '"' + (a === aff ? ' checked' : '') + '>' + (a || '미정') + '</label>';
+      }).join('') + '</div>' +
+      '<div class="btns"><button type="button" id="pdNo">취소</button><button type="button" class="ok" id="pdOk">저장</button></div></div>';
+    document.body.appendChild(m);
+    var input = m.querySelector('#pdName');
+    input.value = name || '';
+    input.focus();
+    function close(v) { document.removeEventListener('keydown', key); m.remove(); done(v); }
+    function ok() {
+      var sel = m.querySelector('input[name=pdAff]:checked');
+      close({ name: input.value.trim(), aff: sel ? sel.value : '' });
+    }
+    function key(ev) { if (ev.key === 'Escape') close(null); if (ev.key === 'Enter') ok(); }
+    document.addEventListener('keydown', key);
+    m.querySelector('#pdNo').onclick = function () { close(null); };
+    m.querySelector('#pdOk').onclick = ok;
+    m.onclick = function (ev) { if (ev.target === m) close(null); };
   });
 }
 var toastTimer;
@@ -233,6 +296,7 @@ function rows() {
     if (e.where && BOXES.some(function (b) { return b[0] === e.where; }) && !(st.box || {})[e.where]) return false;
     if (e.who === 'me' || e.noName) return false;
     if (q && nameOf(e.who).toLowerCase().indexOf(q) < 0) return false;
+    if (st.aff && st.aff !== 'all' && (affOf(e.who) || 'none') !== st.aff) return false;
     return true;
   }).sort(function (a, b) { return b.t - a.t; });
 }
@@ -337,6 +401,26 @@ function renderStats(rs) {
     '<div class="tile"><div class="k"><span class="dot" style="background:' + COLOR['달의 핵 상자'] + '"></span>달의 핵 상자</div><div class="v">' + count(rs, '달의 핵 상자') + '</div></div>' +
     '<div class="tile"><div class="k">하루 평균 (' + span + '일)</div><div class="v">' + (rs.length / span).toFixed(1) + '</div></div></div>';
 
+  // 소속별(청·백·중립·미정)
+  var aff = {}, people = {};
+  rs.forEach(function (e) {
+    var a = affOf(e.who) || '미정';
+    (aff[a] = aff[a] || []).push(e);
+    (people[a] = people[a] || {})[e.who] = 1;
+  });
+  var aorder = AFFS.concat(['미정']).filter(function (a) { return aff[a]; });
+  var atop = 1; aorder.forEach(function (a) { if (aff[a].length > atop) atop = aff[a].length; });
+  h += '<div class="card"><h2>소속별</h2><div class="note">사람 옆 ✏️로 소속(청·백·중립)을 정하면 여기에 모여요.</div>' +
+    '<table class="grid"><thead><tr><th>소속</th><th>사람</th><th>달의 핵</th><th>상자</th><th>합계</th><th></th></tr></thead><tbody>';
+  aorder.forEach(function (a) {
+    var l = aff[a], ca = count(l, '달의 핵'), cb = count(l, '달의 핵 상자');
+    var meter = '<span class="meter">' + (ca ? '<i style="width:' + (120 * ca / atop) + 'px;background:' + COLOR['달의 핵'] + '"></i>' : '') +
+      (cb ? '<i style="width:' + (120 * cb / atop) + 'px;background:' + COLOR['달의 핵 상자'] + '"></i>' : '') + '</span>';
+    h += '<tr><td>' + affHtml(a === '미정' ? '' : a).replace('>소속<', '>미정<') + '</td><td class="num">' + Object.keys(people[a]).length +
+      '명</td><td class="num">' + ca + '</td><td class="num">' + cb + '</td><td class="num"><b>' + l.length + '</b></td><td style="text-align:left">' + meter + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+
   // 누가 몇 개
   var who = {}, order = [];
   rs.forEach(function (e) { if (!who[e.who]) { who[e.who] = []; order.push(e.who); } who[e.who].push(e); });
@@ -412,7 +496,7 @@ function chips(id, list, key) {
 function render() {
   localStorage.setItem('dropTable2', JSON.stringify(st));
   document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === st.tab); });
-  [['items', 'item'], ['ranges', 'range']].forEach(function (p) {
+  [['items', 'item'], ['ranges', 'range'], ['affs', 'aff']].forEach(function (p) {
     document.querySelectorAll('#' + p[0] + ' button').forEach(function (bt) {
       bt.classList.toggle('on', bt.dataset.v === st[p[1]] && !(p[1] === 'range' && (st.from || st.to)));
     });
@@ -438,6 +522,7 @@ async function start() {
   } catch (e) {}
   chips('items', ITEMS, 'item');
   chips('ranges', RANGES, 'range');
+  chips('affs', AFF_CHIPS, 'aff');
   document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { st.tab = b.dataset.tab; render(); }; });
   document.getElementById('from').onchange = function (e) { st.from = e.target.value; render(); };
   document.getElementById('to').onchange = function (e) { st.to = e.target.value; render(); };
